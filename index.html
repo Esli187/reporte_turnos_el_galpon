@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f2035">
+<title>Reporte de turno</title>
+<style>
+:root {
+  --bg: #eef1f5; --card: #ffffff; --barra: #0f2035; --barra-texto: #ffffff;
+  --verde: #2ecc71; --texto: #14212e; --gris: #6b7a90; --borde: #d5dbe3; --error: #c0392b;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b121b; --card: #142132; --barra: #1d3a5f; --texto: #e8edf3;
+    --gris: #93a1b3; --borde: #2d3f55; --error: #ff7b6b;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--texto);
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+           max(40px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+main { max-width: 560px; margin: 0 auto; }
+header {
+  background: var(--barra); color: var(--barra-texto); padding: 18px 16px;
+  border-radius: 14px; border-bottom: 5px solid var(--verde); margin-bottom: 12px;
+}
+h1 { margin: 0; font-size: 1.3rem; letter-spacing: .03em; }
+.card { background: var(--card); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+.grid { display: grid; gap: 10px; }
+label { display: grid; gap: 4px; font-size: .85rem; color: var(--gris); }
+input, select, textarea {
+  width: 100%; font: inherit; color: var(--texto); background: var(--card);
+  border: 1px solid var(--borde); border-radius: 8px; padding: 10px;
+}
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--verde); }
+.barra {
+  background: var(--barra); color: var(--barra-texto); border-left: 5px solid var(--verde);
+  border-radius: 10px; padding: 11px 14px; font-weight: 700; margin: 16px 0 8px;
+}
+.fila { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; }
+.fila input { flex: 1 1 0; min-width: 0; }
+.fila input[type=number] { flex: 0 0 30%; }
+.quitar {
+  flex: 0 0 38px; height: 38px; border: 1px solid var(--borde); background: none;
+  color: var(--gris); border-radius: 8px; font-size: 1rem; cursor: pointer;
+}
+.mas {
+  width: 100%; background: none; border: 1px dashed var(--borde); color: var(--texto);
+  border-radius: 8px; padding: 9px; font: inherit; cursor: pointer;
+}
+.total {
+  display: flex; justify-content: space-between; border-top: 1px solid var(--borde);
+  margin-top: 10px; padding-top: 8px; font-weight: 700;
+}
+.tiempo {
+  background: var(--barra); color: var(--barra-texto); border-left: 5px solid var(--verde);
+  border-radius: 10px; padding: 12px 14px; display: flex; align-items: center;
+  justify-content: space-between; gap: 10px; font-weight: 700; margin: 16px 0 12px;
+}
+.tiempo input { width: 110px; text-align: right; }
+.enviar {
+  width: 100%; background: var(--verde); color: #062b14; border: 0; border-radius: 10px;
+  padding: 14px; font: inherit; font-weight: 700; cursor: pointer;
+}
+.enviar:disabled { opacity: .6; cursor: wait; }
+#estado { min-height: 1.4em; text-align: center; margin: 10px 0 0; }
+#estado.error { color: var(--error); }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>REPORTE TURNO</h1></header>
+
+  <form id="f">
+    <div class="card grid">
+      <label>Fecha <input type="date" id="fecha" required></label>
+      <label>Turno
+        <select id="turno" required>
+          <option value="">Seleccione…</option>
+          <option>Mañana</option>
+          <option>Tarde</option>
+          <option>Noche</option>
+        </select>
+      </label>
+      <label>Supervisor <input id="supervisor" required autocomplete="name"></label>
+    </div>
+
+    <div id="secciones"></div>
+
+    <div class="barra">OBSERVACIÓN</div>
+    <div class="card"><textarea id="observacion" rows="3" placeholder="Novedades del turno (opcional)"></textarea></div>
+
+    <div class="tiempo">
+      <span>TOTAL TIEMPO PERDIDO (min)</span>
+      <input type="number" id="tiempo" min="0" step="any" inputmode="numeric" placeholder="0">
+    </div>
+
+    <div class="card">
+      <label>Clave de acceso <input type="password" id="clave" required autocomplete="current-password"></label>
+    </div>
+
+    <button type="submit" class="enviar" id="enviar">Enviar reporte</button>
+    <p id="estado" role="status"></p>
+  </form>
+</main>
+
+<script>
+// ===================== CONFIGURACIÓN =====================
+// URL que te da Apps Script al implementar la aplicación web (termina en /exec).
+// Esta URL puede ser pública: sin la clave de acceso nadie puede guardar datos.
+const URL_SCRIPT = 'PEGAR_AQUI_LA_URL_DEL_WEB_APP';
+
+// Secciones del reporte. "campos" define las columnas de cada fila;
+// el campo con tipo "number" y k "cantidad" se suma en el total.
+const SECCIONES = [
+  { id: 'micros', titulo: 'MICROS PESADOS', totalLabel: 'TOTAL MICROS', unidad: 'lote',
+    campos: [ { k: 'lote', label: 'Lote' },
+              { k: 'cantidad', label: 'Cantidad', tipo: 'number' } ] },
+  { id: 'tolvas', titulo: 'TOLVAS MATERIAS PRIMAS', texto: true },
+  { id: 'baches', titulo: 'BACHES DOSIFICADOS', totalLabel: 'TOTAL BACHES', unidad: 'lote',
+    campos: [ { k: 'lote', label: 'Lote' },
+              { k: 'version', label: 'Versión' },
+              { k: 'cantidad', label: 'Baches', tipo: 'number' } ] },
+  { id: 'bultos', titulo: 'BULTOS EMPACADOS', totalLabel: 'TOTAL SACOS', unidad: 'lote',
+    campos: [ { k: 'lote', label: 'Lote' },
+              { k: 'cantidad', label: 'Sacos', tipo: 'number' } ] },
+];
+// =========================================================
+
+const $ = (id) => document.getElementById(id);
+const f = $('f');
+let idPendiente = null;   // evita duplicados si hay que reenviar
+
+const el = (tag, props = {}, ...hijos) => {
+  const n = document.createElement(tag);
+  Object.assign(n, props);
+  hijos.forEach((h) => n.append(h));
+  return n;
+};
+
+const numero = (v) => parseFloat(String(v).replace(',', '.')) || 0;
+const formato = (n) => Number(n.toFixed(2)).toLocaleString('es-CO');
+
+function filasDe(sec) {
+  return [...sec.filasEl.children]
+    .map((fila) => {
+      const o = {};
+      fila.querySelectorAll('input').forEach((i) => { o[i.dataset.k] = i.value.trim(); });
+      return o;
+    })
+    .filter((o) => Object.values(o).some((v) => v !== ''));
+}
+
+function recalcular(sec) {
+  const suma = filasDe(sec).reduce((s, o) => s + numero(o.cantidad), 0);
+  sec.totalEl.textContent = formato(suma);
+}
+
+function agregarFila(sec) {
+  const fila = el('div', { className: 'fila' });
+  sec.campos.forEach((c) => {
+    const inp = el('input', { type: c.tipo || 'text', placeholder: c.label });
+    inp.dataset.k = c.k;
+    inp.setAttribute('aria-label', c.label);
+    if (c.tipo === 'number') { inp.inputMode = 'decimal'; inp.step = 'any'; inp.min = '0'; }
+    inp.addEventListener('input', () => recalcular(sec));
+    fila.append(inp);
+  });
+  const quitar = el('button', { type: 'button', className: 'quitar', textContent: '✕', title: 'Quitar' });
+  quitar.addEventListener('click', () => {
+    if (sec.filasEl.children.length > 1) fila.remove();
+    else fila.querySelectorAll('input').forEach((i) => { i.value = ''; });
+    recalcular(sec);
+  });
+  fila.append(quitar);
+  sec.filasEl.append(fila);
+  recalcular(sec);
+}
+
+function construir() {
+  const cont = $('secciones');
+  SECCIONES.forEach((sec) => {
+    cont.append(el('div', { className: 'barra', textContent: sec.titulo }));
+    const caja = el('div', { className: 'card' });
+    if (sec.texto) {
+      caja.append(el('textarea', { id: sec.id, rows: 3, placeholder: 'Detalle (opcional)' }));
+    } else {
+      sec.filasEl = el('div');
+      sec.totalEl = el('span', { textContent: '0' });
+      const mas = el('button', { type: 'button', className: 'mas', textContent: '+ Agregar ' + sec.unidad });
+      mas.addEventListener('click', () => agregarFila(sec));
+      caja.append(sec.filasEl, mas,
+        el('div', { className: 'total' }, el('span', { textContent: sec.totalLabel }), sec.totalEl));
+      agregarFila(sec);
+    }
+    cont.append(caja);
+  });
+}
+
+function hoy() {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+function claveGuardada() {
+  try { return localStorage.getItem('clave_reporte') || ''; } catch (e) { return ''; }
+}
+
+function reiniciar() {
+  f.reset();
+  SECCIONES.forEach((sec) => {
+    if (!sec.texto) { sec.filasEl.replaceChildren(); agregarFila(sec); }
+  });
+  $('fecha').value = hoy();
+  $('clave').value = claveGuardada();
+}
+
+function recolectar() {
+  const d = {
+    id: idPendiente,
+    clave: $('clave').value,
+    fecha: $('fecha').value,
+    turno: $('turno').value,
+    supervisor: $('supervisor').value.trim(),
+    observacion: $('observacion').value.trim(),
+    tiempo: $('tiempo').value,
+  };
+  SECCIONES.forEach((sec) => {
+    d[sec.id] = sec.texto ? $(sec.id).value.trim() : filasDe(sec);
+  });
+  return d;
+}
+
+function mostrar(texto, error) {
+  const e = $('estado');
+  e.textContent = texto;
+  e.className = error ? 'error' : '';
+}
+
+f.addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  if (URL_SCRIPT.startsWith('PEGAR')) {
+    mostrar('Falta configurar la URL del Web App en index.html', true);
+    return;
+  }
+  if (!idPendiente) {
+    idPendiente = (window.crypto && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : Date.now() + '-' + Math.random().toString(16).slice(2);
+  }
+  const datos = recolectar();
+  const boton = $('enviar');
+  boton.disabled = true;
+  mostrar('Enviando…');
+  try {
+    // Sin cabecera Content-Type personalizada: así el navegador no hace preflight CORS.
+    const r = await fetch(URL_SCRIPT, { method: 'POST', body: JSON.stringify(datos) });
+    const j = await r.json();
+    if (j.ok) {
+      try { localStorage.setItem('clave_reporte', datos.clave); } catch (e) { /* ignorar */ }
+      idPendiente = null;
+      reiniciar();
+      mostrar('✅ Reporte enviado');
+    } else {
+      mostrar('⚠️ ' + (j.error || 'No se pudo guardar'), true);
+    }
+  } catch (err) {
+    mostrar('⚠️ No se pudo confirmar el envío. Pulsa "Enviar" de nuevo: no se duplicará.', true);
+  } finally {
+    boton.disabled = false;
+  }
+});
+
+construir();
+$('fecha').value = hoy();
+$('clave').value = claveGuardada();
+</script>
+</body>
+</html>
