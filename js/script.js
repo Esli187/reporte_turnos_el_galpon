@@ -10,7 +10,7 @@ const SECCIONES = [
     campos: [ { k: 'lote', label: 'Lote' },
               { k: 'producto', label: 'Producto' },
               { k: 'cantidad', label: 'Baches', tipo: 'number' } ] },
-  { id: 'bultos', titulo: 'BULTOS PECUARIOS EMPAVADOS', totalLabel: 'TOTAL BULTOS EMPACADOS', unidad: 'lote',
+  { id: 'bultos', titulo: 'BULTOS PECUARIOS EMPACADOS', totalLabel: 'TOTAL BULTOS EMPACADOS', unidad: 'lote',
     campos: [ { k: 'lote', label: 'Lote' },
               { k: 'producto', label: 'Producto' },
               { k: 'cantidad', label: 'Bultos', tipo: 'number' } ] },
