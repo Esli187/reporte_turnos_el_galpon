@@ -1,7 +1,7 @@
 // ===================== CONFIGURACIÓN =====================
 // URL que te da Apps Script al implementar la aplicación web (termina en /exec).
 // Esta URL puede ser pública: sin la clave de acceso nadie puede guardar datos.
-const URL_SCRIPT = 'PEGAR_AQUI_LA_URL_DEL_WEB_APP';
+const URL_SCRIPT = 'https://script.google.com/macros/s/AKfycbxL7wQ4nZ9rpWf1Msx8xX9SY5j32ykRjP-_0XLwfN2pVP2vz8NkIVaPvk9pD_Kc1v6I/exec';
 
 // Secciones del reporte. "campos" define las columnas de cada fila;
 // el campo con tipo "number" y k "cantidad" se suma en el total.
