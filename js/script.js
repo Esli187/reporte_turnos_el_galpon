@@ -147,6 +147,8 @@ function recolectar() {
     turno: $('turno').value,
     supervisor: $('supervisor').value.trim(),
     observacion: $('observacion').value.trim(),
+    horasTrabajadas: $('horasTrabajadas').value,
+    toneladasProducidas: $('toneladasProducidas').value,
     tiempo: $('tiempo').value,
   };
   SECCIONES.forEach((sec) => {
@@ -467,6 +469,8 @@ function textoResumen(d) {
   // Se usa el título de cada sección (los totalLabel de los bultos son iguales entre sí)
   SECCIONES.forEach((sec) => { if (!sec.texto) L.push('• ' + sec.titulo + ': ' + fmt(suma(d[sec.id] || []))); });
   L.push('• Tiempo perdido: ' + fmt(numero(d.tiempo)) + ' min');
+  L.push('• Horas trabajadas: ' + fmt(numero(d.horasTrabajadas)) + ' h');
+  L.push('• Toneladas producidas: ' + fmt(numero(d.toneladasProducidas)) + ' t');
   if (d.observacion) L.push('', '📝 ' + d.observacion);
   return L.join('\n');
 }
