@@ -146,15 +146,15 @@ function recolectar() {
     fecha: $('fecha').value,
     turno: $('turno').value,
     supervisor: $('supervisor').value.trim(),
-    observacion: $('observacion').value.trim(),    
+    observacion: $('observacion').value.trim(),
     horasTrabajadas: numero($('horasTrabajadas').value),
     toneladasProducidas: numero($('toneladasProducidas').value),
-    tiempo: $('tiempo').value,
+    tiempo: numero($('tiempo').value),
   };
   SECCIONES.forEach((sec) => {
     d[sec.id] = sec.texto ? $(sec.id).value.trim() : filasDe(sec);
   });
-  return d;
+  return normalizarSoya(d);
 }
 
 function mostrar(texto, error) {
@@ -231,6 +231,12 @@ const suma = (filas) => filas.reduce((s, o) => s + numero(o.cantidad), 0);
 const ddmmaaaa = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('/') : String(iso));
 const soloAscii = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9_-]+/g, '_');
 const etiquetaCantidad = (sec) => ((sec.campos.find((c) => c.k === 'cantidad') || {}).label || 'Cantidad');
+
+function normalizarSoya(d) {
+  d.horasTrabajadas = numero(d && d.horasTrabajadas);
+  d.toneladasProducidas = numero(d && d.toneladasProducidas);
+  return d;
+}
 
 function rr(ctx, x, y, w, h, r) {            // rectángulo con esquinas redondeadas
   ctx.beginPath();
@@ -408,6 +414,7 @@ function pintar(ctx, d, dibujar) {
 
 async function crearLienzo(d) {
   await logoListo;
+  normalizarSoya(d);
   const alto = Math.ceil(pintar(document.createElement('canvas').getContext('2d'), d, false));
   // Reportes muy largos: se reduce la resolución para no pasar el límite del navegador
   const escala = Math.min(2, Math.sqrt(12000000 / (ANCHO * alto)));
@@ -483,9 +490,9 @@ function textoResumen(d) {
   const L = ['📋 ' + TITULO_REPORTE, '📅 ' + ddmmaaaa(d.fecha) + ' · ' + d.turno, '👤 ' + d.supervisor, ''];
   // Se usa el título de cada sección (los totalLabel de los bultos son iguales entre sí)
   SECCIONES.forEach((sec) => { if (!sec.texto) L.push('• ' + sec.titulo + ': ' + fmt(suma(d[sec.id] || []))); });
-  L.push('• Tiempo perdido: ' + fmt(numero(d.tiempo)) + ' min');
   L.push('• Horas trabajadas: ' + fmt(numero(d.horasTrabajadas)) + ' h');
   L.push('• Toneladas producidas: ' + fmt(numero(d.toneladasProducidas)) + ' t');
+  L.push('• Tiempo perdido: ' + fmt(numero(d.tiempo)) + ' min');
   if (d.observacion) L.push('', '📝 ' + d.observacion);
   return L.join('\n');
 }
@@ -493,6 +500,7 @@ function textoResumen(d) {
 let archivos = null, resumenTexto = '';
 
 async function prepararCompartir(d) {
+  normalizarSoya(d);
   resumenTexto = textoResumen(d);
   archivos = null;
   $('compartir').hidden = false;
