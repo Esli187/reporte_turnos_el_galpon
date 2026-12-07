@@ -6,6 +6,24 @@
 <meta name="theme-color" content="#0f2035">
 <title>Reporte de turno</title>
 <link rel="stylesheet" href="css/style.css?v=1.1">
+<style>
+/* Panel "Compartir por WhatsApp" (aparece después de enviar el reporte) */
+[hidden] { display: none !important; }
+.compartir { border: 2px solid var(--verde, #2ecc71); margin-top: 14px; }
+.compartir strong { display: block; margin-bottom: 4px; }
+.compartir p { margin: 0 0 10px; font-size: .9rem; color: var(--gris, #6b7a90); }
+.acciones { display: grid; gap: 8px; }
+.acciones button {
+  background: var(--barra, #0f2035); color: var(--barra-texto, #ffffff); border: 0;
+  border-radius: 10px; padding: 12px; font: inherit; font-weight: 600; cursor: pointer;
+}
+.acciones button:disabled { opacity: .5; cursor: wait; }
+.acciones .wa { background: #25d366; color: #052e16; }
+.enlace {
+  background: none; border: 0; color: var(--gris, #6b7a90); margin-top: 8px;
+  font: inherit; cursor: pointer; text-decoration: underline;
+}
+</style>
 </head>
 <body>
 <main>
@@ -45,8 +63,20 @@
     <button type="submit" class="enviar" id="enviar">Enviar reporte</button>
     <p id="estado" role="status"></p>
   </form>
+
+  <!-- Aparece después de enviar el reporte -->
+  <section id="compartir" class="card compartir" hidden>
+    <strong>Compartir este reporte por WhatsApp</strong>
+    <p id="compartir-estado">Preparando imagen y PDF…</p>
+    <div class="acciones">
+      <button type="button" id="btn-img" disabled>🖼️ Compartir imagen</button>
+      <button type="button" id="btn-pdf" disabled>📄 Compartir PDF</button>
+      <button type="button" id="btn-texto" class="wa" hidden>💬 Enviar resumen en texto al número de destino</button>
+    </div>
+    <button type="button" id="btn-cerrar" class="enlace">Cerrar</button>
+  </section>
 </main>
 
-<script src="js/script.js?v=1.1"></script>
+<script src="js/script.js?v=1.2"></script>
 </body>
 </html>
