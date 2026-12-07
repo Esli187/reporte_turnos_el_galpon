@@ -146,9 +146,9 @@ function recolectar() {
     fecha: $('fecha').value,
     turno: $('turno').value,
     supervisor: $('supervisor').value.trim(),
-    observacion: $('observacion').value.trim(),
-    horasTrabajadas: $('horasTrabajadas').value,
-    toneladasProducidas: $('toneladasProducidas').value,
+    observacion: $('observacion').value.trim(),    
+    horasTrabajadas: numero($('horasTrabajadas').value),
+    toneladasProducidas: numero($('toneladasProducidas').value),
     tiempo: $('tiempo').value,
   };
   SECCIONES.forEach((sec) => {
