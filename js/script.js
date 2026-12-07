@@ -366,6 +366,21 @@ function pintar(ctx, d, dibujar) {
     y += alto + 16;
   });
 
+  // --- Soya ---
+  barra('SOYA EXTRUIDA');
+  fuente(20);
+  const datosSoya = [
+    ['Horas trabajadas', fmt(numero(d.horasTrabajadas)) + ' h'],
+    ['Toneladas producidas', fmt(numero(d.toneladasProducidas)) + ' t'],
+  ];
+  const altoSoya = 32 + datosSoya.length * 32;
+  rect(M, y, U, altoSoya, 12, COLOR.tarjeta);
+  datosSoya.forEach(([etiqueta, valor], i) => {
+    fuente(18, 'bold'); texto(etiqueta, M + IN + 4, y + 24 + i * 32, COLOR.texto);
+    fuente(18); texto(valor, M + U - IN, y + 24 + i * 32, COLOR.texto, 'right');
+  });
+  y += altoSoya + 16;
+
   // --- Observación ---
   barra('OBSERVACIÓN');
   fuente(20);
