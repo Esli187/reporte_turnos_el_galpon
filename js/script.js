@@ -3,11 +3,11 @@
 // Esta URL puede ser pública: sin la clave de acceso nadie puede guardar datos.
 const URL_SCRIPT = 'https://script.google.com/macros/s/AKfycbxL7wQ4nZ9rpWf1Msx8xX9SY5j32ykRjP-_0XLwfN2pVP2vz8NkIVaPvk9pD_Kc1v6I/exec';
 
-// Logo que aparece en la imagen y el PDF para compartir (ruta relativa a index.html).
+// Logo que aparece en la imagen y el HTML para compartir (ruta relativa a index.html).
 // Si el archivo no existe, el reporte se genera igual, sin logo.
 const LOGO = 'img/logo.png';
 
-// Texto pequeño al pie de la imagen/PDF (opcional).
+// Texto pequeño al pie de la imagen/HTML (opcional).
 const EMPRESA = '';
 
 // Número de WhatsApp de destino (opcional), con código de país y sin "+": '573001234567'.
@@ -187,7 +187,7 @@ f.addEventListener('submit', async (ev) => {
       if (!CLAVE_OCULTA) {
         try { localStorage.setItem('clave_reporte', datos.clave); } catch (e) { /* ignorar */ }
       }
-      const enviado = JSON.parse(JSON.stringify(datos));   // copia para la imagen/PDF
+      const enviado = JSON.parse(JSON.stringify(datos));   // copia para la imagen/HTML
       delete enviado.clave;
       idPendiente = null;
       reiniciar();
@@ -203,7 +203,7 @@ f.addEventListener('submit', async (ev) => {
   }
 });
 
-// ============ COMPARTIR: imagen y PDF del reporte (con logo) ============
+// ============ COMPARTIR: imagen y HTML del reporte (con logo) ============
 const ANCHO = 720;   // ancho lógico del dibujo; se exporta al doble de resolución
 const COLOR = { azul: '#0f2035', verde: '#2ecc71', fondo: '#eef1f5', tarjeta: '#ffffff',
                 texto: '#14212e', gris: '#6b7a90', linea: '#d5dbe3' };
@@ -433,37 +433,55 @@ const aBlob = (lienzo, tipo, calidad) => new Promise((ok, fallo) => {
   lienzo.toBlob((b) => (b ? ok(b) : fallo(new Error('No se pudo crear el archivo'))), tipo, calidad);
 });
 
-/** PDF de una página que contiene la imagen JPEG (sin librerías externas). */
-function armarPdf(jpeg, ancho, alto) {
-  const pt = 595, ptAlto = Math.round((595 * alto / ancho) * 100) / 100;
-  const enc = new TextEncoder();
-  const partes = [], offsets = [];
-  let largo = 0;
-  const poner = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; partes.push(b); largo += b.length; };
-  const objeto = (n, cuerpo) => { offsets[n] = largo; poner(n + ' 0 obj\n' + cuerpo + '\nendobj\n'); };
+/** Reporte como página HTML independiente (un solo archivo, con el logo incrustado). */
+const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  poner('%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n');
-  objeto(1, '<< /Type /Catalog /Pages 2 0 R >>');
-  objeto(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
-  objeto(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pt + ' ' + ptAlto + '] ' +
-            '/Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
-  offsets[4] = largo;
-  poner('4 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + ancho + ' /Height ' + alto +
-        ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpeg.length + ' >>\nstream\n');
-  poner(jpeg);
-  poner('\nendstream\nendobj\n');
-  const dibujo = 'q ' + pt + ' 0 0 ' + ptAlto + ' 0 0 cm /Im0 Do Q';
-  objeto(5, '<< /Length ' + dibujo.length + ' >>\nstream\n' + dibujo + '\nendstream');
+function logoDataUrl() {
+  if (!logoImg) return '';
+  try {
+    const c = document.createElement('canvas');
+    c.width = logoImg.naturalWidth; c.height = logoImg.naturalHeight;
+    c.getContext('2d').drawImage(logoImg, 0, 0);
+    return c.toDataURL('image/png');
+  } catch (e) { return ''; }
+}
 
-  const inicioXref = largo;
-  let tabla = 'xref\n0 6\n0000000000 65535 f \n';
-  for (let i = 1; i <= 5; i++) tabla += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
-  poner(tabla + 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + inicioXref + '\n%%EOF\n');
-
-  const salida = new Uint8Array(largo);
-  let pos = 0;
-  partes.forEach((p) => { salida.set(p, pos); pos += p.length; });
-  return new Blob([salida], { type: 'application/pdf' });
+function armarHtml(d) {
+  const logo = logoDataUrl();
+  const secciones = SECCIONES.map((sec) => {
+    let cuerpo;
+    if (sec.texto) {
+      cuerpo = '<div class="txt">' + (d[sec.id] ? esc(d[sec.id]).replace(/\n/g, '<br>') : '—') + '</div>';
+    } else {
+      const filas = d[sec.id] || [];
+      cuerpo = filas.length
+        ? '<table><thead><tr><th>Lote</th><th>Producto</th><th class="n">' + esc(etiquetaCantidad(sec)) + '</th></tr></thead><tbody>' +
+          filas.map((o) => '<tr><td>' + esc(o.lote) + '</td><td>' + esc(o.producto) + '</td><td class="n">' + esc(fmt(numero(o.cantidad))) + '</td></tr>').join('') +
+          '</tbody><tfoot><tr><td colspan="2">' + esc(sec.totalLabel) + '</td><td class="n">' + esc(fmt(suma(filas))) + '</td></tr></tfoot></table>'
+        : '<div class="txt vacio">Sin registros</div>';
+    }
+    return '<h2>' + esc(sec.titulo) + '</h2><div class="caja">' + cuerpo + '</div>';
+  }).join('');
+  const soya = '<h2>SOYA EXTRUIDA</h2><div class="caja"><table><tbody>' +
+    '<tr><td>Horas trabajadas</td><td class="n">' + esc(fmt(numero(d.horasTrabajadas))) + ' h</td></tr>' +
+    '<tr><td>Toneladas producidas</td><td class="n">' + esc(fmt(numero(d.toneladasProducidas))) + ' t</td></tr></tbody></table></div>';
+  const obs = '<h2>OBSERVACIÓN</h2><div class="caja"><div class="txt">' + (d.observacion ? esc(d.observacion).replace(/\n/g, '<br>') : '—') + '</div></div>';
+  const perdido = '<div class="perdido"><span>TOTAL TIEMPO PERDIDO:</span><b>' + esc(fmt(numero(d.tiempo))) + ' min</b></div>';
+  return '<!DOCTYPE html>\n<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<title>' + esc(TITULO_REPORTE) + ' ' + esc(ddmmaaaa(d.fecha)) + '</title><style>' +
+    'body{margin:0;background:#eef1f5;color:#14212e;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:12px}' +
+    'main{max-width:720px;margin:0 auto}header{background:#0f2035;color:#fff;border-bottom:5px solid #2ecc71;border-radius:14px;padding:14px 16px;display:flex;gap:14px;align-items:center}' +
+    'header img{height:56px;max-width:110px;object-fit:contain;background:#fff;border-radius:8px;padding:4px}h1{margin:0;font-size:1.15rem}' +
+    '.info{background:#fff;border-radius:12px;padding:12px 16px;margin:12px 0;display:flex;gap:28px;flex-wrap:wrap}.info span{display:block;font-size:.8rem;color:#6b7a90}.info b{font-size:1.05rem}' +
+    'h2{background:#0f2035;color:#fff;border-left:6px solid #2ecc71;border-radius:10px;padding:9px 14px;font-size:.95rem;margin:14px 0 8px}' +
+    '.caja{background:#fff;border-radius:12px;padding:6px 12px}table{width:100%;border-collapse:collapse}th{font-size:.75rem;color:#6b7a90;text-align:left;padding:6px 4px}' +
+    'td{padding:8px 4px;border-top:1px solid #d5dbe3}.n{text-align:right}tfoot td{font-weight:700}.txt{padding:8px 4px}.vacio{color:#6b7a90}' +
+    '.perdido{background:#0f2035;border-left:6px solid #2ecc71;border-radius:12px;padding:14px 18px;margin-top:14px;display:flex;justify-content:space-between;align-items:center;color:#fff}.perdido b{color:#2ecc71;font-size:1.3rem}' +
+    'footer{text-align:center;color:#6b7a90;font-size:.8rem;margin-top:12px}' +
+    '</style></head><body><main><header>' + (logo ? '<img src="' + logo + '" alt="Logo">' : '') + '<h1>' + esc(TITULO_REPORTE) + '</h1></header>' +
+    '<div class="info"><div><span>Fecha</span><b>' + esc(ddmmaaaa(d.fecha)) + '</b></div><div><span>Turno</span><b>' + esc(d.turno) + '</b></div><div><span>Supervisor</span><b>' + esc(d.supervisor) + '</b></div></div>' +
+    secciones + soya + obs + perdido +
+    '<footer>' + (EMPRESA ? esc(EMPRESA) + ' · ' : '') + 'Generado el ' + esc(new Date().toLocaleString('es-CO')) + '</footer></main></body></html>';
 }
 
 async function crearArchivos(d) {
@@ -471,10 +489,9 @@ async function crearArchivos(d) {
   const intento = async () => {
     const lienzo = await crearLienzo(d);
     const png = await aBlob(lienzo, 'image/png');
-    const jpg = new Uint8Array(await (await aBlob(lienzo, 'image/jpeg', 0.92)).arrayBuffer());
     return {
       imagen: new File([png], base + '.png', { type: 'image/png' }),
-      pdf: new File([armarPdf(jpg, lienzo.width, lienzo.height)], base + '.pdf', { type: 'application/pdf' }),
+      html: new File([armarHtml(d)], base + '.html', { type: 'text/html' }),
     };
   };
   try {
@@ -505,14 +522,14 @@ async function prepararCompartir(d) {
   archivos = null;
   $('compartir').hidden = false;
   $('btn-img').disabled = true;
-  $('btn-pdf').disabled = true;
+  $('btn-html').disabled = true;
   $('btn-texto').hidden = !WHATSAPP_DESTINO;
-  $('compartir-estado').textContent = 'Preparando imagen y PDF…';
+  $('compartir-estado').textContent = 'Preparando imagen y HTML…';
   try { $('compartir').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { /* ignorar */ }
   try {
     archivos = await crearArchivos(d);
     $('btn-img').disabled = false;
-    $('btn-pdf').disabled = false;
+    $('btn-html').disabled = false;
     $('compartir-estado').textContent = 'Toca una opción y elige WhatsApp en el menú del teléfono.';
   } catch (e) {
     $('compartir-estado').textContent = 'No se pudo preparar el archivo para compartir.';
@@ -551,7 +568,7 @@ async function compartirArchivo(archivo) {
 }
 
 $('btn-img').addEventListener('click', () => archivos && compartirArchivo(archivos.imagen));
-$('btn-pdf').addEventListener('click', () => archivos && compartirArchivo(archivos.pdf));
+$('btn-html').addEventListener('click', () => archivos && compartirArchivo(archivos.html));
 $('btn-texto').addEventListener('click', abrirChat);
 $('btn-cerrar').addEventListener('click', () => { $('compartir').hidden = true; });
 
