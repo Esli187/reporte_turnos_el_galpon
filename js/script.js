@@ -504,7 +504,7 @@ async function crearArchivos(d) {
 }
 
 function textoResumen(d) {
-  const L = [ ];
+  const L = [];
   // const L = ['📋 ' + TITULO_REPORTE, '📅 ' + ddmmaaaa(d.fecha) + ' · ' + d.turno, '👤 ' + d.supervisor, ''];
   // // Se usa el título de cada sección (los totalLabel de los bultos son iguales entre sí)
   // SECCIONES.forEach((sec) => { if (!sec.texto) L.push('• ' + sec.titulo + ': ' + fmt(suma(d[sec.id] || []))); });
