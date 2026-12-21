@@ -503,22 +503,22 @@ async function crearArchivos(d) {
   }
 }
 
-function textoResumen(d) {
-  const L = ['📋 ' + TITULO_REPORTE, '📅 ' + ddmmaaaa(d.fecha) + ' · ' + d.turno, '👤 ' + d.supervisor, ''];
-  // Se usa el título de cada sección (los totalLabel de los bultos son iguales entre sí)
-  SECCIONES.forEach((sec) => { if (!sec.texto) L.push('• ' + sec.titulo + ': ' + fmt(suma(d[sec.id] || []))); });
-  L.push('• Horas trabajadas: ' + fmt(numero(d.horasTrabajadas)) + ' h');
-  L.push('• Toneladas producidas: ' + fmt(numero(d.toneladasProducidas)) + ' t');
-  L.push('• Tiempo perdido: ' + fmt(numero(d.tiempo)) + ' min');
-  if (d.observacion) L.push('', '📝 ' + d.observacion);
-  return L.join('\n');
-}
+// function textoResumen(d) {
+//   const L = ['📋 ' + TITULO_REPORTE, '📅 ' + ddmmaaaa(d.fecha) + ' · ' + d.turno, '👤 ' + d.supervisor, ''];
+//   // Se usa el título de cada sección (los totalLabel de los bultos son iguales entre sí)
+//   SECCIONES.forEach((sec) => { if (!sec.texto) L.push('• ' + sec.titulo + ': ' + fmt(suma(d[sec.id] || []))); });
+//   L.push('• Horas trabajadas: ' + fmt(numero(d.horasTrabajadas)) + ' h');
+//   L.push('• Toneladas producidas: ' + fmt(numero(d.toneladasProducidas)) + ' t');
+//   L.push('• Tiempo perdido: ' + fmt(numero(d.tiempo)) + ' min');
+//   if (d.observacion) L.push('', '📝 ' + d.observacion);
+//   return L.join('\n');
+// }
 
 let archivos = null, resumenTexto = '';
 
 async function prepararCompartir(d) {
   normalizarSoya(d);
-  resumenTexto = textoResumen(d);
+  resumenTexto = (d);
   archivos = null;
   $('compartir').hidden = false;
   $('btn-img').disabled = true;
