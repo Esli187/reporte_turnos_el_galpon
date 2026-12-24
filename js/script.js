@@ -42,6 +42,9 @@ const SECCIONES = [
 ];
 // =========================================================
 
+// Nombre de la sección fija de soya (sus campos están en index.html).
+const TITULO_SOYA = 'SOYA EXTRUIDA';
+
 const $ = (id) => document.getElementById(id);
 const f = $('f');
 let idPendiente = null;   // evita duplicados si hay que reenviar
@@ -113,6 +116,9 @@ function construir() {
         el('div', { className: 'total' }, el('span', { textContent: sec.totalLabel }), sec.totalEl));
       agregarFila(sec);
     }
+    // Observación propia de la sección (f.reset() la limpia después de enviar)
+    caja.append(el('label', { className: 'obs' }, 'Observación ',
+      el('textarea', { id: 'obs_' + sec.id, rows: 2, maxLength: 1000, placeholder: 'Novedades de esta sección (opcional)' })));
     cont.append(caja);
   });
 }
@@ -146,13 +152,14 @@ function recolectar() {
     fecha: $('fecha').value,
     turno: $('turno').value,
     supervisor: $('supervisor').value.trim(),
-    observacion: $('observacion').value.trim(),
+    observaciones: { soya: $('obs_soya').value.trim() },
     horasTrabajadas: numero($('horasTrabajadas').value),
     toneladasProducidas: numero($('toneladasProducidas').value),
     tiempo: numero($('tiempo').value),
   };
   SECCIONES.forEach((sec) => {
     d[sec.id] = sec.texto ? $(sec.id).value.trim() : filasDe(sec);
+    d.observaciones[sec.id] = $('obs_' + sec.id).value.trim();
   });
   return normalizarSoya(d);
 }
@@ -237,6 +244,9 @@ function normalizarSoya(d) {
   d.toneladasProducidas = numero(d && d.toneladasProducidas);
   return d;
 }
+
+/** Observación de una sección ('' si no se escribió nada). */
+const obsDe = (d, id) => String((d.observaciones && d.observaciones[id]) || '').trim();
 
 function rr(ctx, x, y, w, h, r) {            // rectángulo con esquinas redondeadas
   ctx.beginPath();
@@ -326,6 +336,21 @@ function pintar(ctx, d, dibujar) {
     y += 46 + 8;
   };
 
+  // Tarjeta con la observación de una sección; si está vacía no ocupa espacio
+  const observacion = (id) => {
+    const t = obsDe(d, id);
+    if (!t) return;
+    y -= 8;                                            // queda pegada a la tarjeta de su sección
+    fuente(20);
+    const lin = envolver(ctx, t, anchoIn - 8);
+    const alto = 40 + lin.length * 28 + 10;
+    rect(M, y, U, alto, 12, COLOR.tarjeta);
+    fuente(15, 'bold'); texto('Observación', M + IN + 4, y + 22, COLOR.gris);
+    fuente(20);
+    lin.forEach((l, k) => texto(l, M + IN + 4, y + 40 + k * 28 + 12, COLOR.texto));
+    y += alto + 16;
+  };
+
   // --- Secciones con sus lotes ---
   const wLote = 170, wCant = 130, wProd = anchoIn - wLote - wCant - 16;
   SECCIONES.forEach((sec) => {
@@ -339,6 +364,7 @@ function pintar(ctx, d, dibujar) {
       if (lin.length) lin.forEach((l, k) => texto(l, M + IN + 4, y + 28 + k * 28, COLOR.texto));
       else texto('—', M + IN + 4, y + 28, COLOR.gris);
       y += altoTxt + 16;
+      observacion(sec.id);
       return;
     }
 
@@ -370,10 +396,11 @@ function pintar(ctx, d, dibujar) {
       texto(fmt(suma(filas)), M + U - IN, yy + 23, COLOR.texto, 'right');
     }
     y += alto + 16;
+    observacion(sec.id);
   });
 
   // --- Soya ---
-  barra('SOYA EXTRUIDA');
+  barra(TITULO_SOYA);
   fuente(20);
   const datosSoya = [
     ['Horas trabajadas', fmt(numero(d.horasTrabajadas)) + ' h'],
@@ -386,16 +413,7 @@ function pintar(ctx, d, dibujar) {
     fuente(18); texto(valor, M + U - IN, y + 24 + i * 32, COLOR.texto, 'right');
   });
   y += altoSoya + 16;
-
-  // --- Observación ---
-  barra('OBSERVACIÓN');
-  fuente(20);
-  const obs = d.observacion ? envolver(ctx, d.observacion, anchoIn - 8) : [];
-  const altoObs = Math.max(56, obs.length * 28 + 28);
-  rect(M, y, U, altoObs, 12, COLOR.tarjeta);
-  if (obs.length) obs.forEach((l, k) => texto(l, M + IN + 4, y + 28 + k * 28, COLOR.texto));
-  else texto('—', M + IN + 4, y + 28, COLOR.gris);
-  y += altoObs + 16;
+  observacion('soya');
 
   // --- Tiempo perdido ---
   rect(M, y, U, 64, 14, COLOR.verde);
@@ -448,6 +466,8 @@ function logoDataUrl() {
 
 function armarHtml(d) {
   const logo = logoDataUrl();
+  const observacion = (id) => (obsDe(d, id)
+    ? '<div class="obs"><span>Observación</span>' + esc(obsDe(d, id)).replace(/\n/g, '<br>') + '</div>' : '');
   const secciones = SECCIONES.map((sec) => {
     let cuerpo;
     if (sec.texto) {
@@ -460,12 +480,11 @@ function armarHtml(d) {
           '</tbody><tfoot><tr><td colspan="2">' + esc(sec.totalLabel) + '</td><td class="n">' + esc(fmt(suma(filas))) + '</td></tr></tfoot></table>'
         : '<div class="txt vacio">Sin registros</div>';
     }
-    return '<h2>' + esc(sec.titulo) + '</h2><div class="caja">' + cuerpo + '</div>';
+    return '<h2>' + esc(sec.titulo) + '</h2><div class="caja">' + cuerpo + observacion(sec.id) + '</div>';
   }).join('');
-  const soya = '<h2>SOYA EXTRUIDA</h2><div class="caja"><table><tbody>' +
+  const soya = '<h2>' + esc(TITULO_SOYA) + '</h2><div class="caja"><table><tbody>' +
     '<tr><td>Horas trabajadas</td><td class="n">' + esc(fmt(numero(d.horasTrabajadas))) + ' h</td></tr>' +
-    '<tr><td>Toneladas producidas</td><td class="n">' + esc(fmt(numero(d.toneladasProducidas))) + ' t</td></tr></tbody></table></div>';
-  const obs = '<h2>OBSERVACIÓN</h2><div class="caja"><div class="txt">' + (d.observacion ? esc(d.observacion).replace(/\n/g, '<br>') : '—') + '</div></div>';
+    '<tr><td>Toneladas producidas</td><td class="n">' + esc(fmt(numero(d.toneladasProducidas))) + ' t</td></tr></tbody></table>' + observacion('soya') + '</div>';
   const perdido = '<div class="perdido"><span>TOTAL TIEMPO PERDIDO:</span><b>' + esc(fmt(numero(d.tiempo))) + ' min</b></div>';
   return '<!DOCTYPE html>\n<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<title>' + esc(TITULO_REPORTE) + ' ' + esc(ddmmaaaa(d.fecha)) + '</title><style>' +
@@ -476,11 +495,12 @@ function armarHtml(d) {
     'h2{background:#0f2035;color:#fff;border-left:6px solid #2ecc71;border-radius:10px;padding:9px 14px;font-size:.95rem;margin:14px 0 8px}' +
     '.caja{background:#fff;border-radius:12px;padding:6px 12px}table{width:100%;border-collapse:collapse}th{font-size:.75rem;color:#6b7a90;text-align:left;padding:6px 4px}' +
     'td{padding:8px 4px;border-top:1px solid #d5dbe3}.n{text-align:right}tfoot td{font-weight:700}.txt{padding:8px 4px}.vacio{color:#6b7a90}' +
+    '.obs{border-top:1px solid #d5dbe3;padding:8px 4px;overflow-wrap:anywhere}.obs span{display:block;font-size:.75rem;font-weight:700;color:#6b7a90}' +
     '.perdido{background:#0f2035;border-left:6px solid #2ecc71;border-radius:12px;padding:14px 18px;margin-top:14px;display:flex;justify-content:space-between;align-items:center;color:#fff}.perdido b{color:#2ecc71;font-size:1.3rem}' +
     'footer{text-align:center;color:#6b7a90;font-size:.8rem;margin-top:12px}' +
     '</style></head><body><main><header>' + (logo ? '<img src="' + logo + '" alt="Logo">' : '') + '<h1>' + esc(TITULO_REPORTE) + '</h1></header>' +
     '<div class="info"><div><span>Fecha</span><b>' + esc(ddmmaaaa(d.fecha)) + '</b></div><div><span>Turno</span><b>' + esc(d.turno) + '</b></div><div><span>Supervisor</span><b>' + esc(d.supervisor) + '</b></div></div>' +
-    secciones + soya + obs + perdido +
+    secciones + soya + perdido +
     '<footer>' + (EMPRESA ? esc(EMPRESA) + ' · ' : '') + 'Generado el ' + esc(new Date().toLocaleString('es-CO')) + '</footer></main></body></html>';
 }
 
@@ -504,14 +524,16 @@ async function crearArchivos(d) {
 }
 
 function textoResumen(d) {
-  const L = [];
-  // const L = ['📋 ' + TITULO_REPORTE, '📅 ' + ddmmaaaa(d.fecha) + ' · ' + d.turno, '👤 ' + d.supervisor, ''];
-  // // Se usa el título de cada sección (los totalLabel de los bultos son iguales entre sí)
-  // SECCIONES.forEach((sec) => { if (!sec.texto) L.push('• ' + sec.titulo + ': ' + fmt(suma(d[sec.id] || []))); });
-  // L.push('• Horas trabajadas: ' + fmt(numero(d.horasTrabajadas)) + ' h');
-  // L.push('• Toneladas producidas: ' + fmt(numero(d.toneladasProducidas)) + ' t');
-  // L.push('• Tiempo perdido: ' + fmt(numero(d.tiempo)) + ' min');
-  // if (d.observacion) L.push('', '📝 ' + d.observacion);
+  const L = ['📋 ' + TITULO_REPORTE, '📅 ' + ddmmaaaa(d.fecha) + ' · ' + d.turno, '👤 ' + d.supervisor, ''];
+  // Se usa el título de cada sección (los totalLabel de los bultos son iguales entre sí)
+  const observacion = (id) => { if (obsDe(d, id)) L.push('   📝 ' + obsDe(d, id)); };
+  SECCIONES.forEach((sec) => {
+    if (!sec.texto) L.push('• ' + sec.titulo + ': ' + fmt(suma(d[sec.id] || [])));
+    observacion(sec.id);
+  });
+  L.push('• ' + TITULO_SOYA + ': ' + fmt(numero(d.horasTrabajadas)) + ' h · ' + fmt(numero(d.toneladasProducidas)) + ' t');
+  observacion('soya');
+  L.push('• Tiempo perdido: ' + fmt(numero(d.tiempo)) + ' min');
   return L.join('\n');
 }
 
@@ -519,7 +541,7 @@ let archivos = null, resumenTexto = '';
 
 async function prepararCompartir(d) {
   normalizarSoya(d);
-  resumenTexto = (d);
+  resumenTexto = textoResumen(d);
   archivos = null;
   $('compartir').hidden = false;
   $('btn-img').disabled = true;
