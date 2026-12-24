@@ -57,6 +57,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--verde); }
   display: flex; justify-content: space-between; border-top: 1px solid var(--borde);
   margin-top: 10px; padding-top: 8px; font-weight: 700;
 }
+.obs { margin-top: 12px; }
+textarea { resize: vertical; }
 .tiempo {
   background: var(--barra); color: var(--barra-texto); border-left: 5px solid var(--verde);
   border-radius: 10px; padding: 12px 14px; display: flex; align-items: center;
@@ -83,3 +85,20 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--verde); }
 .acciones button:disabled { opacity: .5; cursor: wait; }
 .acciones .wa { background: #25d366; color: #052e16; }
 .enlace { background: none; border: 0; color: var(--gris); margin-top: 8px; font: inherit; cursor: pointer; text-decoration: underline; }
+
+/* Panel "Compartir por WhatsApp" (aparece después de enviar el reporte) */
+[hidden] { display: none !important; }
+.compartir { border: 2px solid var(--verde, #2ecc71); margin-top: 14px; }
+.compartir strong { display: block; margin-bottom: 4px; }
+.compartir p { margin: 0 0 10px; font-size: .9rem; color: var(--gris, #6b7a90); }
+.acciones { display: grid; gap: 8px; }
+.acciones button {
+  background: var(--barra, #0f2035); color: var(--barra-texto, #ffffff); border: 0;
+  border-radius: 10px; padding: 12px; font: inherit; font-weight: 600; cursor: pointer;
+}
+.acciones button:disabled { opacity: .5; cursor: wait; }
+.acciones .wa { background: #25d366; color: #052e16; }
+.enlace {
+  background: none; border: 0; color: var(--gris, #6b7a90); margin-top: 8px;
+  font: inherit; cursor: pointer; text-decoration: underline;
+}
